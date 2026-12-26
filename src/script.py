@@ -5,7 +5,7 @@ import sys
 import argparse
 from collections import Counter
 from pathlib import Path
-from ratingSystem import score_loop
+from ratingSystem import score_loop, manual_score_loop
 
 MAX_WAIT_SECONDS = 60
 POLL_INTERVAL = 5
@@ -36,15 +36,16 @@ headers = {
 # argparse
 parser = argparse.ArgumentParser(description="Quickly calculate AOTY album rating based on weighted mean")
 
-parser.add_argument("artistname", help='The name of the artist. Use "" quotes for spaces')
-parser.add_argument("albumname", help='The name of the album. Use "" quotes for spaces')
+parser.add_argument("-a", "--auto", action="store_true", dest="auto", help="Find tracklist automatically from Musicbrainz")
+parser.add_argument("--artist", help='The name of the artist. Use "" quotes for spaces')
+parser.add_argument("--album", help='The name of the album. Use "" quotes for spaces')
 parser.add_argument("-m", "--mecilscale", action="store_true", dest="mecil", help="Ratings follow a 0-10 scale")
 parser.add_argument("-d", "--details", action="store_true", dest="details", help="Print all track scores after rating")
 
 args = parser.parse_args()
 
-ARTIST_NAME = args.artistname
-ALBUM_NAME = args.albumname
+ARTIST_NAME = args.artist
+ALBUM_NAME = args.album
 
 # -- METHODS -- #
 def findArtist(artist_name: str) -> str:
@@ -134,7 +135,17 @@ def poll(url: str):
         
     return response, data
 
-artist_id = findArtist(ARTIST_NAME)
-album_id = findAlbumByArtist(ALBUM_NAME, artist_id)
-tracklist, incomplete_durations = findAlbumTrackList(album_id)
-score_loop(tracklist, args.mecil, args.details, incomplete_durations)
+
+# -- MAIN LOOP -- #
+if args.auto:
+    if not args.artist or not args.album:
+        parser.error("Please specify the artist and album name when using the -a or --auto flag!")
+    artist_id = findArtist(ARTIST_NAME)
+    album_id = findAlbumByArtist(ALBUM_NAME, artist_id)
+    tracklist, incomplete_durations = findAlbumTrackList(album_id)
+    score_loop(tracklist, args.mecil, args.details, incomplete_durations)
+elif args.artist or args.album and not args.auto:    
+    parser.error("You don't need to specify an artist or an album for manual insertion!")
+else:
+    manual_score_loop(args.mecil, args.details)
+    

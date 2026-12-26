@@ -173,6 +173,65 @@ def score_loop(tracklist: dict, mecil_scale: bool = True, show_details: bool = T
         print(f"Final Score: {RED}{album_score}{RESET}")
 
 
+def manual_score_loop(mecil_scale: bool = True, show_details: bool = True):
+    tracklist: list = [] # stores a list of song dictionary
+    while True:
+        song: dict = {} # stores individual song data e.g. ["0:5:23, 231110"]
+        # getting lengths
+        timecode: str = input(f"Enter the length of the song \nForamt: [{RED}H{RESET}:{BLUE}M{RESET}:{GREEN}S{RESET}]: ")
+        length = convert_timecode_to_ms(timecode)
+
+        # ceheck if length format is valid (based on convert_timecode_to_ms returning -1 or not)            
+        if length == -1:
+            print("Wrong format. Retrying song input")
+            continue
+
+        
+        # getting scores
+        score: int = input("Enter the score of the song: ") 
+        # check if score is a number
+        if not is_answer_number(score):
+            print("Retrying song input")
+            continue
+
+        # convert score from str to int
+        score = int(score)
+
+        # check if score is out of bounds
+        if is_score_out_of_bounds(score, mecil_scale):
+            print("Score is out of bounds. Retrying song input.")
+            continue
+
+        # append to song list
+        song[length] = score
+        # append to the main tracklist list
+        tracklist.append(song)
+
+        # ask to finish the loop
+        ext = input("Finish? [y/n]: ")
+        if ext.strip().lower() == "y":
+            break
+
+    final_score: int = get_tracklist_score(tracklist, mecil_scale)
+
+    if show_details:
+        print(tracklist)
+
+        print("-------------------------------")
+        if final_score > 50:
+            print(f"Final Score: {GREEN}{final_score}{RESET}")
+        else:
+            print(f"Final Score: {RED}{final_score}{RESET}")
+        return
+    
+    print("-------------------------------")
+
+    if final_score > 50:
+        print(f"Final Score: {GREEN}{final_score}{RESET}")
+    else:
+        print(f"Final Score: {RED}{final_score}{RESET}")
+    return
+
 # -- HELPERS -- #
 def get_album_length(tracklist: dict) -> int:
     album_length_ms: int = 0
@@ -202,17 +261,85 @@ def get_album_details(tracks: list[dict]):
         print(f"{title} : {BLUE}{score}{RESET}")
 
 def convert_timecode_to_ms(timecode: str) -> int:
-    timecode = timecode.strip().lower()
-    split_timecode: list[str] = timecode.split(":", 2)
-    
-    hour = int(split_timecode[0])
-    minute = int(split_timecode[1])
-    second = int(split_timecode[2])
-    
-    hour = hour * 60 * 60
-    minute = minute * 60
-    
-    total_time_s = hour + minute + second
-    total_time_ms = total_time_s * 1000
+    # returns -1 when an index out of bounds exception occurs
+    try:
+        timecode = timecode.strip().lower()
+
+        if timecode.count(":") == 2:
+            split_timecode: list[str] = timecode.split(":", 2)
+            
+            hour = int(split_timecode[0])
+            minute = int(split_timecode[1])
+            second = int(split_timecode[2])
+            
+            hour = hour * 60 * 60
+            minute = minute * 60
+            
+            total_time_s = hour + minute + second
+            total_time_ms = total_time_s * 1000
+
+        elif timecode.count(":") == 1:
+            split_timecode: list[str] = timecode.split(":", 2)
+                        
+            minute = int(split_timecode[0])
+            second = int(split_timecode[1])
+            
+            minute = minute * 60
+            
+            total_time_s = minute + second
+            total_time_ms = total_time_s * 1000
+
+        else:
+            raise IndexError
+
+    except IndexError:
+        return -1
+    except ValueError:
+        return -1
     
     return(total_time_ms)
+
+def is_answer_number(answer: str) -> bool:
+    try:
+        float(answer)
+        return True
+    except ValueError:
+        print("The input was not a number!")
+        return False
+
+def is_score_out_of_bounds(score: int, mecil_scale: bool = False) -> bool:
+    if mecil_scale:
+        if score < 0 or score > 10:
+            return True
+    else:
+        if score < 0 or score > 100:
+            return True
+
+def get_tracklist_score(tracklist: list, mecil_scale: bool = False) -> int:
+    # formula is: 
+    # length/album length * score
+
+    # get length of album
+    album_length: int = 0
+    for song in tracklist:
+        song_length = next(iter(song))
+        album_length += song_length
+
+    # calculate total score
+    total_score: int = 0
+    for song in tracklist:
+        # calculating the weight
+        song_length = next(iter(song))
+        weight: int = song_length / album_length
+
+        # calculating the weighted score
+        song_score: int = next(iter(song.values()))
+        weighted_score: int = weight * song_score
+
+        # summing the weighted score
+        total_score += weighted_score
+
+    # calculate average score
+    if not mecil_scale:
+        return int(total_score)
+    return int(total_score * 10)
